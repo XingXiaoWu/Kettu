@@ -30,6 +30,52 @@ import {
 
 const services: ArtifactService[] = []
 
+describe('the settings schema sent to MCP clients', () => {
+  it('preserves the scalar union and required fields through tools/list and declaration', async () => {
+    const service = new ArtifactService({
+      log: () => {},
+      plan: {},
+      sessions: {},
+      settings: {},
+    } as unknown as ArtifactServiceDeps)
+    services.push(service)
+    await service.start()
+    const { tools } = await rpc<{ tools: Tool[] }>(service, 'tools/list', {})
+    const tool = tools.find((tool) => tool.name === 'change_settings')!
+    expect(tool).toBeDefined()
+    const declaration = JSON.parse(JSON.stringify(declared(tool)))
+    expect(declaration.inputSchema).toMatchObject({
+      type: 'object',
+      required: ['changes'],
+      additionalProperties: false,
+      properties: {
+        changes: {
+          type: 'array',
+          minItems: 1,
+          maxItems: 20,
+          items: {
+            type: 'object',
+            required: ['id', 'value'],
+            additionalProperties: false,
+            properties: {
+              id: { type: 'string', minLength: 1, maxLength: 200 },
+              value: {
+                anyOf: [
+                  { type: 'boolean' },
+                  { type: 'number' },
+                  { type: 'string' },
+                  { type: 'null' },
+                ],
+                description: expect.any(String),
+              },
+            },
+          },
+        },
+      },
+    })
+  })
+})
+
 async function started(): Promise<ArtifactService> {
   const deps = { log: () => {}, plan: {}, sessions: {} } as unknown as ArtifactServiceDeps
   const service = new ArtifactService(deps)

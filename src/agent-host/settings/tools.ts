@@ -122,6 +122,12 @@ export const SETTINGS_TOOLS: Tool[] = [
             properties: {
               id: { type: 'string', minLength: 1, maxLength: ID_CHARS },
               value: {
+                anyOf: [
+                  { type: 'boolean' },
+                  { type: 'number' },
+                  { type: 'string' },
+                  { type: 'null' },
+                ],
                 description:
                   'One of the values find_settings lists for the row: true or false for a ' +
                   'switch, a choice’s value, a whole number or a text; null for a choice’s ' +
@@ -680,12 +686,20 @@ export class SettingsTools {
     if (!Array.isArray(list) || list.length === 0 || list.length > MAX_CHANGES) {
       throw new Refusal(`changes must list from 1 to ${MAX_CHANGES} rows.`)
     }
-    const asked: { id: string; value: unknown }[] = list.map((change, i) => {
+    const asked: { id: string; value: SettingScalar }[] = list.map((change, i) => {
       const c = fields(change, ['id', 'value'])
       if (typeof c.id !== 'string' || c.id.length === 0 || c.id.length > ID_CHARS) {
         throw new Refusal(`changes[${i}].id must be a row id from find_settings.`)
       }
       if (!('value' in c)) throw new Refusal(`changes[${i}].value is missing.`)
+      if (
+        c.value !== null &&
+        typeof c.value !== 'boolean' &&
+        typeof c.value !== 'string' &&
+        !(typeof c.value === 'number' && Number.isFinite(c.value))
+      ) {
+        throw new Refusal(`changes[${i}].value must be a boolean, number, text or null.`)
+      }
       if (typeof c.value === 'string' && c.value.length > VALUE_CHARS) {
         throw new Refusal(`changes[${i}].value is too long.`)
       }
